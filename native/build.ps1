@@ -16,11 +16,18 @@ if (-not $csc) {
 }
 
 $src = Join-Path $PSScriptRoot 'Snip2Drop.cs'
+$manifest = Join-Path $PSScriptRoot 'Snip2Drop.manifest'
 if (-not (Test-Path $src)) {
     throw "Source file not found: $src"
 }
 
-& $csc /nologo /optimize+ /platform:anycpu /target:winexe /out:$OutPath $src
+$cscArgs = @('/nologo', '/optimize+', '/platform:anycpu', '/target:winexe', "/out:$OutPath")
+if (Test-Path $manifest) {
+    $cscArgs += "/win32manifest:$manifest"
+}
+$cscArgs += $src
+
+& $csc @cscArgs
 if ($LASTEXITCODE -ne 0) {
     throw "Compilation failed with exit code $LASTEXITCODE"
 }

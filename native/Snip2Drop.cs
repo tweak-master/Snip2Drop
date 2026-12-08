@@ -56,7 +56,9 @@ namespace Snip2Drop
         private const uint BS_PUSHBUTTON = 0x00000000;
         private const uint BS_DEFPUSHBUTTON = 0x00000001;
         private const uint BS_AUTOCHECKBOX = 0x00000003;
+        private const uint BS_GROUPBOX = 0x00000007;
         private const uint BS_AUTORADIOBUTTON = 0x00000009;
+        private const uint SS_NOPREFIX = 0x00000080;
         private const uint ES_AUTOHSCROLL = 0x0080;
         private const int BM_GETCHECK = 0x00F0;
         private const int BM_SETCHECK = 0x00F1;
@@ -113,6 +115,7 @@ namespace Snip2Drop
         private static IntPtr _hRadioPortable = IntPtr.Zero;
         private static IntPtr _hChkStartup = IntPtr.Zero;
         private static IntPtr _hFont = IntPtr.Zero;
+        private static IntPtr _hTitleFont = IntPtr.Zero;
         private static WndProcDelegate _setupProcDelegate;
         private static int _setupResult = 0; // 0 = cancel, 1 = installed & launched, 2 = run portable
 
@@ -264,7 +267,8 @@ namespace Snip2Drop
             _setupProcDelegate = SetupWndProc;
             IntPtr hInst = GetModuleHandle(null);
             _hIcon = LoadIcon(IntPtr.Zero, (IntPtr)32512);
-            _hFont = CreateFont(-13, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI");
+            _hFont = CreateFont(-12, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI");
+            _hTitleFont = CreateFont(-16, 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI");
 
             string cls = "Snip2Drop_SetupWizard";
             var wc = new WNDCLASSEX
@@ -278,7 +282,7 @@ namespace Snip2Drop
             };
             RegisterClassEx(ref wc);
 
-            int w = 500, h = 365;
+            int w = 520, h = 400;
             int sx = GetSystemMetrics(0);
             int sy = GetSystemMetrics(1);
             int x = (sx - w) / 2;
@@ -301,11 +305,8 @@ namespace Snip2Drop
                 }
             }
 
-            if (_hFont != IntPtr.Zero)
-            {
-                DeleteObject(_hFont);
-                _hFont = IntPtr.Zero;
-            }
+            if (_hFont != IntPtr.Zero) { DeleteObject(_hFont); _hFont = IntPtr.Zero; }
+            if (_hTitleFont != IntPtr.Zero) { DeleteObject(_hTitleFont); _hTitleFont = IntPtr.Zero; }
             return _setupResult;
         }
 
@@ -374,44 +375,50 @@ namespace Snip2Drop
             IntPtr hInst = GetModuleHandle(null);
             string detectedSs = ResolveScreenshotsFolder();
 
-            AddLabel(parent, hInst, "Snip2Drop — Native Windows 11 Screenshot Helper", 20, 16, 445, 22);
+            IntPtr hTitle = CreateWindowEx(0, "STATIC", "Snip2Drop Setup", WS_CHILD | WS_VISIBLE | SS_NOPREFIX,
+                22, 16, 460, 24, parent, IntPtr.Zero, hInst, IntPtr.Zero);
+            if (_hTitleFont != IntPtr.Zero) SendMessage(hTitle, WM_SETFONT, _hTitleFont, (IntPtr)1);
+            AddLabel(parent, hInst, "Paste Windows 11 screenshots as PNG files anywhere (Ctrl+V).", 22, 42, 460, 20);
+
+            CreateControl("BUTTON", "Permissions & Privacy", WS_CHILD | WS_VISIBLE | BS_GROUPBOX,
+                22, 70, 460, 82, parent, IntPtr.Zero, hInst);
             AddLabel(parent, hInst,
-                "Permissions & Privacy:\r\n" +
-                "• Runs as Standard User (no Administrator rights required)\r\n" +
+                "• Runs as Standard User (no Administrator rights needed)\r\n" +
                 "• Watches: " + detectedSs + "\r\n" +
                 "• Local clipboard & folder access only — zero network or telemetry",
-                20, 44, 445, 72);
+                36, 92, 434, 54);
 
-            _hRadioInstall = CreateControl("BUTTON", "Install to PC (registers in Windows Apps / BCUninstaller)",
-                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTORADIOBUTTON, 20, 126, 445, 22, parent, (IntPtr)IDC_RADIO_INSTALL, hInst);
+            CreateControl("BUTTON", "Installation", WS_CHILD | WS_VISIBLE | BS_GROUPBOX,
+                22, 162, 460, 140, parent, IntPtr.Zero, hInst);
+
+            _hRadioInstall = CreateControl("BUTTON", "Install to PC (shows in Windows Apps & BCUninstaller)",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTORADIOBUTTON, 36, 186, 430, 22, parent, (IntPtr)IDC_RADIO_INSTALL, hInst);
             SendMessage(_hRadioInstall, BM_SETCHECK, (IntPtr)BST_CHECKED, IntPtr.Zero);
 
-            AddLabel(parent, hInst, "Install Folder:", 38, 154, 95, 20);
+            AddLabel(parent, hInst, "Folder:", 54, 216, 52, 20);
             _hPathEdit = CreateWindowEx(WS_EX_CLIENTEDGE, "EDIT", _defaultInstallDir,
-                WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL, 132, 151, 250, 24, parent, (IntPtr)IDC_PATH_EDIT, hInst, IntPtr.Zero);
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL, 108, 213, 276, 24, parent, (IntPtr)IDC_PATH_EDIT, hInst, IntPtr.Zero);
             SendMessage(_hPathEdit, WM_SETFONT, _hFont, (IntPtr)1);
 
             CreateControl("BUTTON", "Browse...", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
-                390, 150, 75, 25, parent, (IntPtr)IDC_BROWSE_BTN, hInst);
+                392, 212, 76, 25, parent, (IntPtr)IDC_BROWSE_BTN, hInst);
 
             _hChkStartup = CreateControl("BUTTON", "Launch automatically at Windows Startup",
-                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX, 38, 184, 420, 22, parent, (IntPtr)IDC_CHK_STARTUP, hInst);
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX, 54, 244, 410, 22, parent, (IntPtr)IDC_CHK_STARTUP, hInst);
             SendMessage(_hChkStartup, BM_SETCHECK, (IntPtr)BST_CHECKED, IntPtr.Zero);
 
             _hRadioPortable = CreateControl("BUTTON", "Run Portable (this session only, no installation)",
-                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTORADIOBUTTON, 20, 220, 445, 22, parent, (IntPtr)IDC_RADIO_PORTABLE, hInst);
-
-            AddLabel(parent, hInst, "Includes clean uninstaller in Windows Installed Apps & system tray.", 20, 254, 445, 20);
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTORADIOBUTTON, 36, 272, 430, 22, parent, (IntPtr)IDC_RADIO_PORTABLE, hInst);
 
             CreateControl("BUTTON", "Install && Launch", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
-                258, 286, 125, 30, parent, (IntPtr)IDC_BTN_ACTION, hInst);
+                268, 318, 128, 30, parent, (IntPtr)IDC_BTN_ACTION, hInst);
             CreateControl("BUTTON", "Cancel", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
-                392, 286, 75, 30, parent, (IntPtr)IDC_BTN_CANCEL, hInst);
+                404, 318, 78, 30, parent, (IntPtr)IDC_BTN_CANCEL, hInst);
         }
 
         private static IntPtr AddLabel(IntPtr parent, IntPtr hInst, string text, int x, int y, int w, int h)
         {
-            return CreateControl("STATIC", text, WS_CHILD | WS_VISIBLE, x, y, w, h, parent, IntPtr.Zero, hInst);
+            return CreateControl("STATIC", text, WS_CHILD | WS_VISIBLE | SS_NOPREFIX, x, y, w, h, parent, IntPtr.Zero, hInst);
         }
 
         private static IntPtr CreateControl(string cls, string text, uint style, int x, int y, int w, int h, IntPtr parent, IntPtr id, IntPtr hInst)
@@ -444,7 +451,6 @@ namespace Snip2Drop
                         "[Settings]\r\nEnabled=1\r\nNotifications=StartupOnly\r\nClipboardMode=FileOnly\r\nFilterMode=Smart\r\nDiagnosticLog=0\r\n");
                 }
 
-                // Register in Windows Apps & Features / Control Panel / BCUninstaller
                 using (var uKey = Registry.CurrentUser.CreateSubKey(UninstallRegPath))
                 {
                     if (uKey != null)
@@ -496,7 +502,6 @@ namespace Snip2Drop
                     return;
             }
 
-            // Determine installed folder from Registry or current exe dir
             string installDir = _exeDir;
             try
             {
@@ -512,7 +517,6 @@ namespace Snip2Drop
             }
             catch { }
 
-            // Stop any other running Snip2Drop.exe instances
             int selfPid = Process.GetCurrentProcess().Id;
             try
             {
@@ -538,7 +542,6 @@ namespace Snip2Drop
             try { if (File.Exists(_startupLnk)) File.Delete(_startupLnk); } catch { }
             try { Registry.CurrentUser.DeleteSubKeyTree(UninstallRegPath, false); } catch { }
 
-            // Clean up install folder after current process exits
             try
             {
                 if (Directory.Exists(installDir))
@@ -1662,13 +1665,13 @@ namespace Snip2Drop
         [DllImport("user32.dll")] private static extern bool DestroyWindow(IntPtr hWnd);
         [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr hWnd);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool IsDialogMessage(IntPtr hDlg, ref MSG lpMsg);
-        [DllImport("user32.dll")] private static extern IntPtr DefWindowProc(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
-        [DllImport("user32.dll")] private static extern int GetMessage(out MSG lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr DefWindowProc(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetMessage(out MSG lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
         [DllImport("user32.dll")] private static extern bool TranslateMessage(ref MSG lpMsg);
-        [DllImport("user32.dll")] private static extern IntPtr DispatchMessage(ref MSG lpMsg);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr DispatchMessage(ref MSG lpMsg);
         [DllImport("user32.dll")] private static extern void PostQuitMessage(int nExitCode);
-        [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
-        [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hWnd, int Msg, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr SendMessage(IntPtr hWnd, int Msg, IntPtr wParam, IntPtr lParam);
         [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
         [DllImport("user32.dll")] private static extern bool EnableWindow(IntPtr hWnd, bool bEnable);
         [DllImport("user32.dll")] private static extern IntPtr GetDlgItem(IntPtr hDlg, int nIDDlgItem);
