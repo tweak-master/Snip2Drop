@@ -296,7 +296,7 @@ namespace Snip2Drop
                 return 0;
 
             MSG msg;
-            while (IsWindow(_setupHwnd) && GetMessage(out msg, IntPtr.Zero, 0, 0) > 0)
+            while (GetMessage(out msg, IntPtr.Zero, 0, 0) > 0)
             {
                 if (!IsDialogMessage(_setupHwnd, ref msg))
                 {
@@ -336,6 +336,7 @@ namespace Snip2Drop
                         EnableWindow(_hPathEdit, installMode);
                         EnableWindow(GetDlgItem(hwnd, IDC_BROWSE_BTN), installMode);
                         EnableWindow(_hChkStartup, installMode);
+                        SetWindowText(GetDlgItem(hwnd, IDC_BTN_ACTION), installMode ? "Install && Launch" : "Run Portable");
                     }
                     else if (id == IDC_BTN_ACTION)
                     {
