@@ -12,6 +12,16 @@ A lightweight Windows 11 utility that lets you **keep saving** native screenshot
 
 ---
 
+## Simple User Guide (Non-Developers)
+
+Just want to download and use it without reading technical docs? Download the **[2-Page PDF User Guide](docs/Snip2Drop-User-Guide.pdf)** or follow the quick visual steps below:
+
+<p align="center">
+  <img src="assets/user-guide.jpg" alt="Snip2Drop Quick User Guide" width="520">
+</p>
+
+---
+
 ## Quick Start
 
 > [!NOTE]
