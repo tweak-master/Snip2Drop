@@ -235,7 +235,7 @@ try {
         $uninstReg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Snip2Drop'
         New-Item -Path $uninstReg -Force | Out-Null
         Set-ItemProperty -Path $uninstReg -Name 'DisplayName' -Value 'Snip2Drop'
-        Set-ItemProperty -Path $uninstReg -Name 'DisplayVersion' -Value '1.1.0'
+        Set-ItemProperty -Path $uninstReg -Name 'DisplayVersion' -Value '1.2.0'
         Set-ItemProperty -Path $uninstReg -Name 'Publisher' -Value 'Tweak Master'
         Set-ItemProperty -Path $uninstReg -Name 'URLInfoAbout' -Value 'https://github.com/tweak-master/Snip2Drop'
         Set-ItemProperty -Path $uninstReg -Name 'InstallLocation' -Value $InstallDir

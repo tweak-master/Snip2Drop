@@ -1,9 +1,9 @@
 # Snip2Drop
 
-![Latest Release](https://img.shields.io/badge/LATEST%20RELEASE-V1.1.0-0969DA?style=for-the-badge&labelColor=24292F)
+![Latest Release](https://img.shields.io/badge/LATEST%20RELEASE-V1.2.0-0969DA?style=for-the-badge&labelColor=24292F)
 ![Platform](https://img.shields.io/badge/PLATFORM-WINDOWS%2011-1A7F37?style=for-the-badge&labelColor=24292F)
 ![Editions](https://img.shields.io/badge/EDITIONS-NATIVE%20C%23%20%7C%20AHK%20V2-0891B2?style=for-the-badge&labelColor=24292F)
-![Tests](https://img.shields.io/badge/TESTS-11%2F11%20PASSING-2EA043?style=for-the-badge&labelColor=24292F)
+![Tests](https://img.shields.io/badge/TESTS-13%2F13%20PASSING-2EA043?style=for-the-badge&labelColor=24292F)
 ![License](https://img.shields.io/badge/LICENSE-MIT-4B5563?style=for-the-badge&labelColor=24292F)
 
 A lightweight Windows 11 utility that lets you **keep saving** native screenshots while pasting the actual **`.png` file** anywhere with **`Ctrl + V`** — zero **bloat**, zero **duplicates**, available as a **zero-dependency Native C# binary** or an **AutoHotkey v2 script**.
@@ -92,7 +92,7 @@ Run [`tests/Test-Snip2Drop.ps1`](tests/Test-Snip2Drop.ps1) to verify both editio
 powershell -ExecutionPolicy Bypass -File .\tests\Test-Snip2Drop.ps1
 ```
 
-Covers: non-screenshot PNG filtering, 3 simultaneous PNG captures, write-locked slow file flushes, `FileAndImage` multi-format clipboard preservation, and SHA-256 tamper rejection in `install.ps1` (`11 passed, 0 failed`).
+Covers: non-screenshot PNG filtering, 3 simultaneous PNG captures, write-locked slow file flushes, `FileAndImage` multi-format clipboard preservation, link-copy cancellation during pending capture, and SHA-256 tamper rejection in `install.ps1` (`13 passed, 0 failed`).
 
 ---
 

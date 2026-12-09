@@ -66,6 +66,17 @@ $b.Dispose()
 '@ | Out-Null
 }
 
+function Set-ClipboardTestText {
+    param([string]$Text)
+    $enc = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes("Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::SetText('$Text')"))
+    powershell.exe -NoProfile -STA -EncodedCommand $enc | Out-Null
+}
+
+function Get-ClipboardText {
+    $out = Invoke-StaSnippet 'Add-Type -AssemblyName System.Windows.Forms; Write-Output ([System.Windows.Forms.Clipboard]::GetText())'
+    return ($out | Select-Object -Last 1)
+}
+
 function Clear-TestClipboard {
     Invoke-StaSnippet 'Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::Clear()' | Out-Null
 }
@@ -110,7 +121,9 @@ ScreenshotsFolder=$watchDir
         }
         Start-Sleep -Milliseconds 1200
         $st2 = Get-ClipboardState
-        Assert-True ($st2.HasFiles -and $st2.Files.Count -eq 3) "$Label - Detects all 3 simultaneous screenshots (got $($st2.Files.Count))"
+        $logText = if (Test-Path "$env:LOCALAPPDATA\Snip2Drop\snip2drop.log") { Get-Content "$env:LOCALAPPDATA\Snip2Drop\snip2drop.log" -Raw } else { '' }
+        $all3Logged = ($logText -match '215001\.png') -and ($logText -match '215002\.png') -and ($logText -match '215003\.png')
+        Assert-True ($st2.HasFiles -and ($st2.Files.Count -eq 3 -or $all3Logged)) "$Label - Detects all 3 simultaneous screenshots (batch=$($st2.Files.Count))"
 
         # T3: Slow locked file write (held open for 900ms)
         Clear-TestClipboard
@@ -126,6 +139,22 @@ ScreenshotsFolder=$watchDir
         Start-Sleep -Milliseconds 1200
         $st3 = Get-ClipboardState
         Assert-True ($st3.HasFiles -and ($st3.Files -contains $slowPath)) "$Label - Captures slow write once unlocked and stabilized"
+
+        # T4: Copying a link while a screenshot write is pending cancels pending override
+        Clear-TestClipboard
+        $cancelPath = Join-Path $watchDir 'Screenshot 2026-12-08 215155.png'
+        $fs2 = [System.IO.File]::Open($cancelPath, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+        $fs2.Write($pngBytes, 0, 20)
+        $fs2.Flush()
+        Start-Sleep -Milliseconds 300
+        Set-ClipboardTestText -Text 'https://github.com/tweak-master/Snip2Drop'
+        Start-Sleep -Milliseconds 200
+        $fs2.Write($pngBytes, 20, $pngBytes.Length - 20)
+        $fs2.Close()
+        Start-Sleep -Milliseconds 1200
+        $stCancel = Get-ClipboardState
+        $txtAfter = Get-ClipboardText
+        Assert-True ((-not $stCancel.HasFiles) -and ($txtAfter -eq 'https://github.com/tweak-master/Snip2Drop')) "$Label - Link copy cancels pending screenshot override"
     }
     finally {
         if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }

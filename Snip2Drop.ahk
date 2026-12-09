@@ -20,6 +20,7 @@ if !DirExist(TargetFolder)
 global StartTime := A_Now
 global PendingQueue := Map()
 global ProcessedFiles := Map()
+global CancelledFiles := Map()
 global LastImageClipTick := 0
 global LastSelfClipTick := 0
 global LastHandledTick := 0
@@ -340,6 +341,7 @@ RestartDirectoryWatch() {
 
 OnClipChanged(DataType) {
     global IsEnabled, LastSelfClipTick, LastImageClipTick, LastHandledFiles, LastHandledTick
+    global PendingQueue, QueueTimerActive
 
     if !IsEnabled
         return
@@ -347,8 +349,10 @@ OnClipChanged(DataType) {
     if (A_TickCount - LastSelfClipTick < 600)
         return
 
-    if (DataType != 2)
+    if (DataType != 2) {
+        CancelPendingQueue()
         return
+    }
 
     if DllCall("user32\IsClipboardFormatAvailable", "UInt", 15)
         return
@@ -410,6 +414,9 @@ EnqueueNewCandidates(fromClipboard) {
         sig := A_LoopFileTimeModified "|" A_LoopFileSize
 
         if (ProcessedFiles.Has(path) && ProcessedFiles[path].sig = sig)
+            continue
+
+        if (CancelledFiles.Has(path) && (A_TickCount - CancelledFiles[path] < 15000))
             continue
 
         if !PendingQueue.Has(path) {
@@ -519,19 +526,41 @@ CanOpenForRead(filePath) {
     }
 }
 
-PruneProcessedFiles() {
-    global ProcessedFiles
-    if (ProcessedFiles.Count = 0)
-        return
-
+CancelPendingQueue() {
+    global PendingQueue, CancelledFiles, QueueTimerActive, LastHandledTick, LastHandledFiles
     nowTick := A_TickCount
-    stale := []
-    for path, entry in ProcessedFiles {
-        if (nowTick - entry.seenTick > 45000)
-            stale.Push(path)
+    for path, _ in PendingQueue
+        CancelledFiles[path] := nowTick
+    if (QueueTimerActive) {
+        SetTimer(ProcessPendingQueue, 0)
+        QueueTimerActive := false
     }
-    for path in stale
-        ProcessedFiles.Delete(path)
+    PendingQueue.Clear()
+    LastHandledTick := 0
+    LastHandledFiles := []
+}
+
+PruneProcessedFiles() {
+    global ProcessedFiles, CancelledFiles
+    nowTick := A_TickCount
+    if (ProcessedFiles.Count > 0) {
+        stale := []
+        for path, entry in ProcessedFiles {
+            if (nowTick - entry.seenTick > 45000)
+                stale.Push(path)
+        }
+        for path in stale
+            ProcessedFiles.Delete(path)
+    }
+    if (CancelledFiles.Count > 0) {
+        staleC := []
+        for path, ts in CancelledFiles {
+            if (nowTick - ts > 15000)
+                staleC.Push(path)
+        }
+        for path in staleC
+            CancelledFiles.Delete(path)
+    }
 }
 
 ApplyClipboardFiles(filePaths) {

@@ -12,7 +12,7 @@ namespace Snip2Drop
 {
     internal static class Program
     {
-        private const string AppVersion = "1.1.0";
+        private const string AppVersion = "1.2.0";
         private const string UninstallRegPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Snip2Drop";
         private const string RunRegPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
@@ -139,6 +139,7 @@ namespace Snip2Drop
         private static readonly object _sync = new object();
         private static readonly Dictionary<string, PendingItem> _pending = new Dictionary<string, PendingItem>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<string, ProcessedItem> _processed = new Dictionary<string, ProcessedItem>(StringComparer.OrdinalIgnoreCase);
+        private static readonly Dictionary<string, long> _cancelled = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
 
         private static long _lastImageClipTick = 0;
         private static long _lastSelfClipTick = 0;
@@ -773,14 +774,20 @@ namespace Snip2Drop
                 return;
 
             if (IsClipboardFormatAvailable(CF_HDROP))
+            {
+                CancelPendingQueue();
                 return;
+            }
 
             bool hasImage = IsClipboardFormatAvailable(CF_BITMAP)
                 || IsClipboardFormatAvailable(CF_DIB)
                 || IsClipboardFormatAvailable(CF_DIBV5);
 
             if (!hasImage)
+            {
+                CancelPendingQueue();
                 return;
+            }
 
             _lastImageClipTick = now;
             Log("Image clipboard event detected");
@@ -838,6 +845,10 @@ namespace Snip2Drop
                 {
                     ProcessedItem prev;
                     if (_processed.TryGetValue(path, out prev) && prev.Sig == sig)
+                        return;
+
+                    long cancelTick;
+                    if (_cancelled.TryGetValue(path, out cancelTick) && unchecked(now - cancelTick) < 15000)
                         return;
 
                     if (!_pending.ContainsKey(path))
@@ -953,6 +964,20 @@ namespace Snip2Drop
             }
         }
 
+        private static void CancelPendingQueue()
+        {
+            long now = Environment.TickCount;
+            lock (_sync)
+            {
+                foreach (var path in _pending.Keys)
+                    _cancelled[path] = now;
+                _pending.Clear();
+                StopQueueTimer();
+            }
+            _lastHandledTick = 0;
+            _lastHandledFiles.Clear();
+        }
+
         private static void StopQueueTimer()
         {
             if (_queueTimerRunning)
@@ -964,16 +989,28 @@ namespace Snip2Drop
 
         private static void PruneProcessed(long now)
         {
-            if (_processed.Count == 0)
-                return;
-            var stale = new List<string>();
-            foreach (var kv in _processed)
+            if (_processed.Count > 0)
             {
-                if (unchecked(now - kv.Value.SeenTick) > 45000)
-                    stale.Add(kv.Key);
+                var stale = new List<string>();
+                foreach (var kv in _processed)
+                {
+                    if (unchecked(now - kv.Value.SeenTick) > 45000)
+                        stale.Add(kv.Key);
+                }
+                foreach (var k in stale)
+                    _processed.Remove(k);
             }
-            foreach (var k in stale)
-                _processed.Remove(k);
+            if (_cancelled.Count > 0)
+            {
+                var staleC = new List<string>();
+                foreach (var kv in _cancelled)
+                {
+                    if (unchecked(now - kv.Value) > 15000)
+                        staleC.Add(kv.Key);
+                }
+                foreach (var k in staleC)
+                    _cancelled.Remove(k);
+            }
         }
 
         private static bool CanOpenRead(string path)
